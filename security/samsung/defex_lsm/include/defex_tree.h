@@ -80,14 +80,14 @@ enum feature_types_20 {
 	/* version 1.0 */
 	feature_is_file = (1 << 0),
 	feature_for_recovery = (1 << 1),
-	feature_ped_path = (1 << 2),
+	feature_only_for_recovery = (1 << 2),
 	feature_ped_exception = (1 << 3),
-	feature_ped_status = (1 << 4),
+	feature_link_src_exception = (1 << 4),
 	feature_safeplace_path = (1 << 5),
 	feature_safeplace_status = (1 << 6),
 	feature_immutable_path_open = (1 << 7),
 	feature_immutable_path_write = (1 << 8),
-	feature_immutable_src_exception = (1 << 9),
+	feature_immutable_src_open_exception = (1 << 9),
 	feature_immutable_status = (1 << 10),
 	feature_umhbin_path = (1 << 11),
 	feature_trusted_map_status = (1 << 12),
@@ -97,6 +97,9 @@ enum feature_types_20 {
 	feature_immutable_root_status = (1 << 16),
 	feature_immutable_root_v2 = (1 << 17),
 	feature_immutable_tgt_exception = (1 << 18),
+	feature_immutable_link = (1 << 19),
+	feature_link_protection = (1 << 20),
+	feature_immutable_src_write_exception = (1 << 21),
 
 	/* version 2.0 */
 	d_tree_item_path = (1UL << 31),
@@ -204,7 +207,7 @@ void d_tree_lookup_init(struct d_tree *the_tree, struct d_tree_ctx *ctx,
 			unsigned int lookup_flags);
 int d_tree_lookup_path(struct d_tree_ctx *ctx, const char *file_path,
 		struct d_tree_item *found_item);
-int d_tree_check_linked_rules(struct d_tree_item *part1_item, int part2_offset,
+int d_tree_check_linked_rules(struct d_tree_item *part1_item, unsigned int part2_offset,
 		unsigned int feature);
 
 
@@ -216,7 +219,7 @@ extern int rules_data_size;
 extern unsigned char *text_data;
 extern int text_data_size;
 extern unsigned char *integrity_data;
-int integrity_data_size;
+extern int integrity_data_size;
 extern unsigned char *bin_data;
 extern int bin_data_size;
 extern unsigned char *work_bin_arr[65000];

@@ -67,13 +67,13 @@ int integrity_label_cmp(struct integrity_label *l1,
 	struct integrity_label *l2);
 
 int verify_or_update_label(struct task_integrity *intg,
-		struct integrity_iint_cache *iint);
+		struct five_iint_cache *iint);
 
-bool set_first_state(struct integrity_iint_cache *iint,
+bool set_first_state(struct five_iint_cache *iint,
 				struct task_integrity *integrity,
 				struct task_verification_result *result);
 
-bool set_next_state(struct integrity_iint_cache *iint,
+bool set_next_state(struct five_iint_cache *iint,
 			   struct task_integrity *integrity,
 			   struct task_verification_result *result);
 
@@ -117,7 +117,7 @@ static void five_state_verify_or_update_label_test(struct kunit *test)
 	} __packed int_l;
 
 	DECLARE_NEW(test, struct task_integrity, intg);
-	DECLARE_NEW(test, struct integrity_iint_cache, iint);
+	DECLARE_NEW(test, struct five_iint_cache, iint);
 	DECLARE_NEW(test, struct integrity_label, intg_label);
 
 	for (i = 0; i < LABEL_SIZE; ++i)
@@ -157,7 +157,7 @@ static void five_state_verify_or_update_label_test(struct kunit *test)
 static void five_state_set_first_state_test(struct kunit *test)
 {
 	DECLARE_NEW(test, struct task_integrity, intg);
-	DECLARE_NEW(test, struct integrity_iint_cache, iint);
+	DECLARE_NEW(test, struct five_iint_cache, iint);
 	DECLARE_NEW(test, struct task_verification_result, result);
 
 	iint->inode = NEW(test, struct inode);
@@ -246,7 +246,7 @@ static void five_state_set_first_state_test(struct kunit *test)
 static void five_state_set_next_state_test(struct kunit *test)
 {
 	DECLARE_NEW(test, struct task_integrity, intg);
-	DECLARE_NEW(test, struct integrity_iint_cache, iint);
+	DECLARE_NEW(test, struct five_iint_cache, iint);
 	DECLARE_NEW(test, struct task_verification_result, result);
 
 	iint->inode = NEW(test, struct inode);
@@ -447,7 +447,7 @@ static void five_state_proceed_set_next_state_returns_false_test(
 	struct kunit *test)
 {
 	DECLARE_NEW(test, struct task_integrity, intg);
-	DECLARE_NEW(test, struct integrity_iint_cache, iint);
+	DECLARE_NEW(test, struct five_iint_cache, iint);
 	DECLARE_NEW(test, struct file_verification_result, file_result);
 
 	iint->inode = NEW(test, struct inode);
@@ -466,7 +466,7 @@ static void five_state_proceed_set_first_state_not_ret_intg_none_test(
 	struct kunit *test)
 {
 	DECLARE_NEW(test, struct task_integrity, intg);
-	DECLARE_NEW(test, struct integrity_iint_cache, iint);
+	DECLARE_NEW(test, struct five_iint_cache, iint);
 	DECLARE_NEW(test, struct file_verification_result, file_result);
 
 	task_integrity_set(intg, INTEGRITY_NONE);
@@ -498,7 +498,7 @@ static void five_state_proceed_set_first_state_returns_intg_none_test(
 	struct kunit *test)
 {
 	DECLARE_NEW(test, struct task_integrity, intg);
-	DECLARE_NEW(test, struct integrity_iint_cache, iint);
+	DECLARE_NEW(test, struct five_iint_cache, iint);
 	DECLARE_NEW(test, struct file_verification_result, file_result);
 
 	task_integrity_set(intg, INTEGRITY_NONE);
@@ -541,7 +541,7 @@ static void five_state_proceed_set_next_state_returns_intg_none_test(
 {
 	char comm[TASK_COMM_LEN] = "zzz";
 	DECLARE_NEW(test, struct task_integrity, intg);
-	DECLARE_NEW(test, struct integrity_iint_cache, iint);
+	DECLARE_NEW(test, struct five_iint_cache, iint);
 	DECLARE_NEW(test, struct file_verification_result, file_result);
 
 	task_integrity_set(intg, INTEGRITY_NONE);
