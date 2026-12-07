@@ -91,7 +91,7 @@ static void task_integrity_copy_label_no_value_test(struct kunit *test)
 	task_integrity_set(from, INTEGRITY_NONE);
 	from->label = NEW(test, struct integrity_label);
 
-	KUNIT_EXPECT_EQ(test, copy_label(from, to), 0);
+	KUNIT_EXPECT_EQ(test, copy_label(from, to), -EINVAL);
 }
 
 static void task_integrity_copy_label_no_label_test(struct kunit *test)
@@ -102,7 +102,7 @@ static void task_integrity_copy_label_no_label_test(struct kunit *test)
 	task_integrity_set(from, INTEGRITY_MIXED);
 	from->label = NULL;
 
-	KUNIT_EXPECT_EQ(test, copy_label(from, to), 0);
+	KUNIT_EXPECT_EQ(test, copy_label(from, to), -EINVAL);
 }
 
 static void task_integrity_copy_label_test(struct kunit *test)

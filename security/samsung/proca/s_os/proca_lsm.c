@@ -22,7 +22,7 @@
 
 #if defined(CONFIG_PROCA_GKI_20)
 #include <trace/hooks/security.h>
-#include "gki/task_integrity.h"
+#include "task_integrity.h"
 #include "proca.h"
 #else
 #include <linux/proca.h>
@@ -39,6 +39,7 @@
 #include "proca_config.h"
 #include "proca_porting.h"
 #include "proca_storage.h"
+#include "proca_tint_dev.h"
 #include "gaf/proca_gaf.h"
 
 #define PROCA_DEV_NAME "proca_config"
@@ -61,11 +62,6 @@ static void proca_hook_file_processed(struct task_struct *task,
 				struct file *file, void *cert,
 				size_t cert_size, int result);
 
-static void proca_hook_file_signed(struct task_struct *task,
-				enum task_integrity_value tint_value,
-				struct file *file, void *cert,
-				size_t cert_size, int result);
-
 static void proca_hook_file_skipped(struct task_struct *task,
 				enum task_integrity_value tint_value,
 				struct file *file);
@@ -77,7 +73,6 @@ static void proca_hook_reset_integrity(struct task_struct *task,
 static struct five_hook_list five_ops[] = {
 	FIVE_HOOK_INIT(task_forked, proca_hook_task_forked),
 	FIVE_HOOK_INIT(file_processed, proca_hook_file_processed),
-	FIVE_HOOK_INIT(file_signed, proca_hook_file_signed),
 	FIVE_HOOK_INIT(file_skipped, proca_hook_file_skipped),
 	FIVE_HOOK_INIT(integrity_reset2, proca_hook_reset_integrity),
 };
@@ -88,6 +83,10 @@ static struct cdev proca_cdev;
 static struct class *proca_class;
 
 static int g_proca_inited;
+
+#ifndef CONFIG_PROCA_DDK_BUILD
+static const char __UNIQUE_ID(built_with)[] __used __section(".modinfo") __aligned(1) = "built_with=DDK";
+#endif
 
 static struct proca_task_descr *prepare_proca_task_descr(
 				struct task_struct *task, struct file *file,
@@ -164,6 +163,7 @@ static bool is_bprm(struct task_struct *task, struct file *old_file,
 	return res;
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
 static struct file *get_real_file(struct file *file)
 {
 	if (locks_inode(file)->i_sb->s_magic == OVERLAYFS_SUPER_MAGIC &&
@@ -172,6 +172,7 @@ static struct file *get_real_file(struct file *file)
 
 	return file;
 }
+#endif
 
 static void proca_hook_file_processed(struct task_struct *task,
 				enum task_integrity_value tint_value,
@@ -180,9 +181,11 @@ static void proca_hook_file_processed(struct task_struct *task,
 {
 	struct proca_task_descr *target_task_descr = NULL;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
 	file = get_real_file(file);
 	if (!file)
 		return;
+#endif
 
 	if (task->flags & PF_KTHREAD)
 		return;
@@ -210,14 +213,6 @@ static void proca_hook_file_processed(struct task_struct *task,
 	}
 }
 
-static void proca_hook_file_signed(struct task_struct *task,
-				enum task_integrity_value tint_value,
-				struct file *file, void *cert,
-				size_t cert_size, int result)
-{
-	return;
-}
-
 static void proca_hook_file_skipped(struct task_struct *task,
 				enum task_integrity_value tint_value,
 				struct file *file)
@@ -225,9 +220,11 @@ static void proca_hook_file_skipped(struct task_struct *task,
 	if (!task || !file)
 		return;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
 	file = get_real_file(file);
 	if (!file)
 		return;
+#endif
 
 	if (proca_is_certificate_present(file)) {
 
@@ -448,6 +445,12 @@ static __init int proca_module_init(void)
 
 	proca_task_descr_debugfs_init();
 
+#ifdef CONFIG_PROCA_GKI_20
+	ret = proca_tint_init_dev();
+	if (ret)
+		return ret;
+#endif
+
 	PROCA_INFO_LOG("LSM module was initialized\n");
 	g_proca_inited = 1;
 
@@ -464,5 +467,5 @@ MODULE_DESCRIPTION("PROCA LSM module");
 MODULE_LICENSE("GPL");
 
 #if IS_MODULE(CONFIG_PROCA)
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+MODULE_IMPORT_NS(VFS_NS);
 #endif

@@ -13,13 +13,13 @@
 
 static void five_get_cache_status_test(struct kunit *test)
 {
-	struct integrity_iint_cache *iint;
+	struct five_iint_cache *iint;
 	enum five_file_integrity status;
 
-	iint = kunit_kzalloc(test, sizeof(struct integrity_iint_cache),
+	iint = kunit_kzalloc(test, sizeof(struct five_iint_cache),
 			    GFP_NOFS);
 	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, iint);
-	memset(iint, 0xab, sizeof(struct integrity_iint_cache));
+	memset(iint, 0xab, sizeof(struct five_iint_cache));
 	iint->inode = kunit_kzalloc(test, sizeof(struct inode), GFP_NOFS);
 	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, iint->inode);
 	memset(iint->inode, 0xcd, sizeof(struct inode));
@@ -42,13 +42,13 @@ static void five_get_cache_status_test(struct kunit *test)
 
 static void five_set_cache_status_test(struct kunit *test)
 {
-	struct integrity_iint_cache *iint;
+	struct five_iint_cache *iint;
 	enum five_file_integrity status = FIVE_FILE_DMVERITY;
 
-	iint = kunit_kzalloc(test, sizeof(struct integrity_iint_cache),
+	iint = kunit_kzalloc(test, sizeof(struct five_iint_cache),
 			    GFP_NOFS);
 	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, iint);
-	memset(iint, 0xab, sizeof(struct integrity_iint_cache));
+	memset(iint, 0xab, sizeof(struct five_iint_cache));
 	iint->inode = kunit_kzalloc(test, sizeof(struct inode), GFP_NOFS);
 	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, iint->inode);
 	memset(iint->inode, 0xcd, sizeof(struct inode));

@@ -51,14 +51,15 @@ static int get_first_feature(int feature_type)
 
 	TEST_FEATURE(feature_is_file);
 	TEST_FEATURE(feature_for_recovery);
-	TEST_FEATURE(feature_ped_path);
+	TEST_FEATURE(feature_only_for_recovery);
 	TEST_FEATURE(feature_ped_exception);
 	TEST_FEATURE(feature_ped_status);
 	TEST_FEATURE(feature_safeplace_path);
 	TEST_FEATURE(feature_safeplace_status);
 	TEST_FEATURE(feature_immutable_path_open);
 	TEST_FEATURE(feature_immutable_path_write);
-	TEST_FEATURE(feature_immutable_src_exception);
+	TEST_FEATURE(feature_immutable_src_open_exception);
+	TEST_FEATURE(feature_immutable_src_write_exception);
 	TEST_FEATURE(feature_immutable_status);
 	TEST_FEATURE(feature_umhbin_path);
 

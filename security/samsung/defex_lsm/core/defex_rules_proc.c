@@ -30,20 +30,9 @@
 #include "include/ptree.h"
 #endif
 
-#define LOAD_FLAG_DPOLICY		0x01
-#if defined(DEFEX_SINGLE_RULES_FILE)
-#define LOAD_FLAG_DPOLICY_SYSTEM	0x01
-#else
-#define LOAD_FLAG_DPOLICY_SYSTEM	0x02
-#endif
-#define LOAD_FLAG_SYSTEM_FIRST		0x04
-#define LOAD_FLAG_TIMEOUT		0x08
-#define LOAD_FLAG_RECOVERY		0x10
-
 #define DEFEX_RULES_ARRAY_SIZE_MIN	64
 #define DEFEX_RULES_ARRAY_SIZE_FIXED	(32 * 1024)
 #define DEFEX_RULES_ARRAY_SIZE_MAX	(256 * 1024)
-
 
 /*
  * Variant 1: Platform build, use static packed rules array
@@ -164,25 +153,6 @@ int check_rules_ready(void)
 	return (rules_primary.version == D_TREE_VERSION_INVALID) ? 0 : 1;
 }
 
-static int check_path_is_system(const char *path)
-{
-	int i;
-	static const int path_size_list[] = { 8, 9, 6, 12, 20 };
-	static const char * const path_list[] = {
-		"/system/",
-		"/product/",
-		"/apex/",
-		"/system_ext/",
-		"/postinstall/system/"
-	};
-
-	for (i = 0; i < ARRAY_SIZE(path_list); i++) {
-		if (!strncmp(path_list[i], path, path_size_list[i]))
-			return 1;
-	}
-	return 0;
-}
-
 __visible_for_testing int check_system_mount(void)
 {
 	static int mount_system_root = -1;
@@ -221,11 +191,11 @@ __visible_for_testing int defex_check_integrity(struct file *f, struct d_tree_it
 	struct shash_desc *shash = NULL;
 	const void *hash = NULL;
 	static const unsigned char buff_zero[SHA256_DIGEST_SIZE] = {0};
-	unsigned char hash_sha256[SHA256_DIGEST_SIZE];
+	unsigned char hash_sha256[SHA256_DIGEST_SIZE] = { 0 };
 	unsigned char *buff = NULL;
 	size_t buff_size = PAGE_SIZE;
 	loff_t file_size = 0;
-	int ret = 0, err = 0, read_size = 0, hash_size;
+	int ret = 0, err = 0, read_size = 0, hash_size = 0;
 
 	if (item == NULL)
 		return -1;
@@ -452,7 +422,7 @@ do_clean:
 	return res;
 }
 
-int validate_file(const char *file_path)
+static int validate_file(const char *file_path)
 {
 	struct path a_path;
 	struct super_block *sb = NULL;
@@ -479,7 +449,7 @@ do_clean:
 	return ret;
 }
 
-int load_rules_thread(void *params)
+static int load_rules_thread(void *params)
 {
 	const unsigned int load_both_mask = (LOAD_FLAG_DPOLICY | LOAD_FLAG_DPOLICY_SYSTEM);
 	struct file *f = NULL;
@@ -537,7 +507,7 @@ int load_rules_thread(void *params)
 }
 
 
-int load_rules_late(void)
+static int load_rules_late(void)
 {
 	int res = 0;
 	static atomic_t load_lock = ATOMIC_INIT(1);
@@ -624,10 +594,11 @@ load_next:
 __visible_for_testing int lookup_tree(const char *file_path,
 					unsigned int attribute,
 					struct file *f,
-					struct d_tree_item *found_item, int linked_offset)
+					struct d_tree_item *found_item,
+					int linked_offset, int is_system)
 {
 	struct d_tree *base, *last_base = NULL;
-	int is_system, offset, iteration = 0;
+	int offset;
 	const int is_recovery = (get_load_flags() & LOAD_FLAG_RECOVERY) ? feature_for_recovery : 0;
 	const unsigned int load_both_mask = (LOAD_FLAG_DPOLICY | LOAD_FLAG_DPOLICY_SYSTEM);
 	struct d_tree_item local_item;
@@ -635,17 +606,19 @@ __visible_for_testing int lookup_tree(const char *file_path,
 	static const unsigned int attr_def_one = (feature_ped_exception |
 						  feature_safeplace_path |
 						  feature_umhbin_path |
-						  feature_immutable_src_exception |
+						  feature_immutable_src_open_exception |
+						  feature_immutable_src_write_exception |
 						  feature_immutable_dst_exception |
 						  feature_immutable_root |
-						  feature_immutable_tgt_exception);
+						  feature_immutable_tgt_exception |
+						  feature_link_protection);
 
 	if (!found_item)
 		found_item = &local_item;
 
 	if ((get_load_flags() & load_both_mask) != load_both_mask &&
 			!(get_load_flags() & LOAD_FLAG_TIMEOUT)) {
-		/* allow all requests if rules were not loaded for Recovery mode */
+		/* Allow all requests if rules are not loaded or in recovery mode */
 		if (!load_rules_late() || is_recovery) {
 			if (attr_def_one & attribute)
 				return 1;
@@ -655,10 +628,6 @@ __visible_for_testing int lookup_tree(const char *file_path,
 
 	if (!file_path || *file_path != '/')
 		return 0;
-
-	is_system = check_path_is_system(file_path);
-
-try_next:
 
 	base = get_rules_ptr(get_rules_size(is_system) ? is_system : (!is_system));
 	if (base == last_base || !base || !base->data_size) {
@@ -670,6 +639,12 @@ try_next:
 	ctx.linked_offset = linked_offset;
 	offset = d_tree_lookup_path(&ctx, file_path, found_item);
 	if (offset > 0) {
+		if (!is_recovery && (found_item->features & feature_only_for_recovery)) {
+			defex_log_info("Rule for \"%s\" applies only in recovery mode", file_path);
+			if (attr_def_one & attribute)
+				return 0;
+			return 1;
+		}		
 #ifdef DEFEX_INTEGRITY_ENABLE
 		/* Integrity acceptable only for files */
 		if ((found_item->features & feature_integrity_check) &&
@@ -682,26 +657,23 @@ try_next:
 		return offset;
 	}
 
-	if ((get_load_flags() & load_both_mask) == load_both_mask && ++iteration < 2) {
-		is_system = !is_system;
-		goto try_next;
-	}
 	return 0;
 }
 
 int rules_lookup(const char *target_file, int attribute, struct file *f,
-		struct d_tree_item *found_item, int linked_offset)
+		struct d_tree_item *found_item, int linked_offset, int is_system)
 {
 	int ret = 0;
 #if (defined(DEFEX_SAFEPLACE_ENABLE) || defined(DEFEX_IMMUTABLE_ENABLE) \
-		|| defined(DEFEX_PED_ENABLE))
+	|| defined(DEFEX_PED_ENABLE) || defined(DEFEX_IMMUTABLE_ROOT_ENABLE) \
+	|| defined(DEFEX_IMMUTABLE_ROOT_V2_ENABLE))
 	static const char system_root_txt[] = "/system_root";
 
 	if (check_system_mount() &&
 		!strncmp(target_file, system_root_txt, sizeof(system_root_txt) - 1))
 		target_file += (sizeof(system_root_txt) - 1);
 
-	ret = lookup_tree(target_file, attribute, f, found_item, linked_offset);
+	ret = lookup_tree(target_file, attribute, f, found_item, linked_offset, is_system);
 #endif
 	return ret;
 }
